@@ -29,6 +29,7 @@ public class PlayerInputController : MonoBehaviour
             .GetComponent<TMP_InputField>();
     */
         btnSubmit = GameObject.Find("BtnConfirm").GetComponent<Button>();
+        ClearWarning();
         SetupGuestButton();
         if (PlayerPrefs.GetInt("FirstTime") == 1)
         {
@@ -77,6 +78,14 @@ public class PlayerInputController : MonoBehaviour
         }
     }
 
+    // The warning label ships with TMP's default "New Text"; keep it empty until validation runs.
+    void ClearWarning()
+    {
+        var warning = textInput != null ? textInput.transform.Find("warning") : null;
+        var tmp = warning != null ? warning.GetComponent<TMP_Text>() : null;
+        if (tmp != null) tmp.text = "";
+    }
+
     public void DisableGameObject()
     {
         transform.gameObject.SetActive(false);
@@ -90,43 +99,52 @@ public class PlayerInputController : MonoBehaviour
     {
 #if UNITY_WEBGL || PORTFOLIO_DEMO
         if (btnSubmit == null) return;
-        if (transform.Find("BtnGuest") != null) return;
+        if (btnSubmit.transform.parent.Find("BtnGuest") != null) return;
 
         var guest = Instantiate(btnSubmit.gameObject, btnSubmit.transform.parent);
         guest.name = "BtnGuest";
 
-        // Sit beside BtnConfirm inside the panel (BtnConfirm is bottom-center inside
-        // the popup after the layout polish): wide enough for the Malay label.
+        // Sit left of BtnConfirm (bottom-center inside the popup), inside the panel edge.
         var rect = guest.GetComponent<RectTransform>();
         if (rect != null)
         {
-            rect.sizeDelta = new Vector2(420f, 105f);
-            rect.anchoredPosition = new Vector2(-290f, 8f);
+            rect.sizeDelta = new Vector2(380f, 100f);
+            rect.anchoredPosition = new Vector2(-280f, 10f);
         }
 
-        // The cloned confirm button only has a tick image and no text; hide the
-        // tick and add a real label so the guest button does not look like a duplicate confirm.
+        // The clone uses the confirm's round "border" sprite plus a tick child. Restyle it
+        // as a rounded pill (the input field's sliced background) so it reads as its own button.
         var tick = guest.transform.Find("Image");
         if (tick != null) tick.gameObject.SetActive(false);
-
-        var label = guest.GetComponentInChildren<TextMeshProUGUI>(true);
-        if (label == null)
+        var bg = guest.GetComponent<Image>();
+        var inputBg = textInput != null ? textInput.GetComponent<Image>() : null;
+        if (bg != null)
         {
-            var labelGo = new GameObject("GuestLabel", typeof(RectTransform), typeof(TextMeshProUGUI));
-            labelGo.transform.SetParent(guest.transform, false);
-            var lrt = labelGo.GetComponent<RectTransform>();
-            lrt.anchorMin = Vector2.zero;
-            lrt.anchorMax = Vector2.one;
-            lrt.offsetMin = Vector2.zero;
-            lrt.offsetMax = Vector2.zero;
-            label = labelGo.GetComponent<TextMeshProUGUI>();
-            var anyTmp = FindFirstObjectByType<TextMeshProUGUI>();
-            if (anyTmp != null) label.font = anyTmp.font;
+            if (inputBg != null && inputBg.sprite != null) bg.sprite = inputBg.sprite;
+            bg.type = Image.Type.Sliced;
+            bg.pixelsPerUnitMultiplier = 0.35f; // larger corner radius on the sliced sprite
+            bg.preserveAspect = false;
+            bg.color = new Color(0.30f, 0.62f, 0.22f, 1f); // matches the green tick
         }
-        label.text = "Main sebagai Tetamu";
-        label.fontSize = 36f;
+
+        var labelGo = new GameObject("GuestLabel", typeof(RectTransform), typeof(TextMeshProUGUI));
+        labelGo.transform.SetParent(guest.transform, false);
+        var lrt = labelGo.GetComponent<RectTransform>();
+        lrt.anchorMin = Vector2.zero;
+        lrt.anchorMax = Vector2.one;
+        lrt.offsetMin = new Vector2(16f, 6f);
+        lrt.offsetMax = new Vector2(-16f, -6f);
+        var label = labelGo.GetComponent<TextMeshProUGUI>();
+        if (textInput != null && textInput.placeholder is TMP_Text ph && ph.font != null)
+            label.font = ph.font; // the game's font, not the TMP default
+        label.text = "MAIN SEBAGAI\nTETAMU"; // two lines: one line shrinks too small
+        label.enableAutoSizing = true;
+        label.fontSizeMin = 28f;
+        label.fontSizeMax = 52f;
+        label.lineSpacing = -25f;
         label.alignment = TextAlignmentOptions.Center;
-        label.color = Color.black;
+        label.color = Color.white;
+        label.raycastTarget = false;
 
         var btn = guest.GetComponent<Button>();
         if (btn != null)
