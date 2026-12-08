@@ -10,8 +10,6 @@ using UnityEngine;
 /// </summary>
 public class LocalScoreBackend : IScoreBackend
 {
-    private const string DemoPrefix = "DemoScore_";
-
     // Placeholder rows so a first-time portfolio visitor sees a populated board.
     private static readonly ScoreEntry[] Placeholders =
     {
@@ -22,11 +20,12 @@ public class LocalScoreBackend : IScoreBackend
 
     public IEnumerator SubmitScore(string playerName, string playerId, int totalStars, int totalRounds, Action<bool, string> onDone)
     {
-        string id = string.IsNullOrEmpty(playerId) ? playerName : playerId;
-        string key = DemoPrefix + id;
-        bool existed = !string.IsNullOrEmpty(SafePrefs.GetString(key));
-        var entry = new ScoreEntry { nama = playerName ?? "", score = totalStars, id_ingame = playerId ?? "" };
-        SafePrefs.SetString(key, JsonUtility.ToJson(entry));
+        // The game already stores PlayerScore_i in PlayerPrefs; FetchRanking reads those,
+        // so there is nothing extra to persist here.
+        bool existed = false;
+        int total = Mathf.Clamp(SafePrefs.GetInt("PlayerTotal"), 0, 100);
+        for (int i = 0; i < total && !existed; i++)
+            existed = SafePrefs.GetString("Player_" + i) == playerName;
         Debug.Log($"[Backend:Local] SubmitScore {playerName} stars={totalStars} rounds={totalRounds}");
         onDone?.Invoke(true, existed ? "Update Successful" : "Insert Successful");
         yield break;
@@ -59,20 +58,7 @@ public class LocalScoreBackend : IScoreBackend
 
     public IEnumerator DeletePlayer(string playerName, Action<bool> onDone)
     {
-        // Local storage cleanup itself is owned by PlayerDeleteController
-        // (it also fixes up CurrentPlayer/collection UI). Here we only drop
-        // the demo score blob and report success so deletion never blocks offline.
-        int total = Mathf.Clamp(SafePrefs.GetInt("PlayerTotal"), 0, 100);
-        for (int i = 0; i < total; i++)
-        {
-            if (SafePrefs.GetString("Player_" + i) == playerName)
-            {
-                string id = SafePrefs.GetString("Playerid_" + i);
-                if (!string.IsNullOrEmpty(id)) SafePrefs.DeleteKey(DemoPrefix + id);
-                SafePrefs.DeleteKey(DemoPrefix + playerName);
-                break;
-            }
-        }
+        // Local profile cleanup is owned by PlayerDeleteController; nothing else is stored here.
         Debug.Log($"[Backend:Local] DeletePlayer {playerName}");
         onDone?.Invoke(true);
         yield break;

@@ -10,6 +10,7 @@
 //   *********************************************************************************/
 
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -42,6 +43,11 @@ public class Paddle : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
     [HideInInspector]
     public Vector2 scale;
     int cnt = 0;
+
+    // Frame a PLAYER2 paddle last ran input; lets P1 know it is a 2P match.
+    static int s_player2Frame = -10;
+    bool _mouseDragAllowed;
+    static readonly List<RaycastResult> s_uiHits = new List<RaycastResult>();
 
     #region Private Vars
     private Vector3 screenPoint;
@@ -364,6 +370,7 @@ public class Paddle : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
         }
         else if (owner == PaddleOwner.PLAYER2)
         {
+            s_player2Frame = Time.frameCount;
             if (Managers.Input.isActive)
             {
                 DragInput2();
@@ -383,7 +390,13 @@ public class Paddle : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
         {
             if (Input.GetKey(KeyCode.W)) direction += 1f;
             if (Input.GetKey(KeyCode.S)) direction -= 1f;
-            if (direction == 0f) direction = Input.GetAxisRaw("Vertical"); // arrows also drive P1 in 1P vs AI
+            bool twoPlayer = Time.frameCount - s_player2Frame <= 1;
+            if (direction == 0f && !twoPlayer)
+            {
+                // Arrows also drive P1, but only in 1P vs AI (in 2P they belong to P2).
+                if (Input.GetKey(KeyCode.UpArrow)) direction += 1f;
+                if (Input.GetKey(KeyCode.DownArrow)) direction -= 1f;
+            }
         }
         else if (owner == PaddleOwner.PLAYER2)
         {
@@ -397,13 +410,28 @@ public class Paddle : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
     // even when the press did not land exactly on the paddle collider.
     void MouseDragFallback()
     {
-        if (Input.touchCount > 0 || !Input.GetMouseButton(0)) return;
+        if (Input.touchCount > 0) return;
+        // Decide once per press: a press that starts on a UI button never drags the paddle.
+        if (Input.GetMouseButtonDown(0)) _mouseDragAllowed = !PressStartedOnUIControl();
+        if (!Input.GetMouseButton(0) || !_mouseDragAllowed) return;
         if (_rigidBody == null) return;
         Vector3 curPosition = Camera.main.ScreenToWorldPoint(Input.mousePosition);
         curPosition.x = transform.position.x;
         curPosition.y = Mathf.Clamp(curPosition.y, bottomLimit, topLimit);
         curPosition.z = 0;
         _rigidBody.MovePosition(curPosition);
+    }
+
+    static bool PressStartedOnUIControl()
+    {
+        var es = EventSystem.current;
+        if (es == null) return false;
+        s_uiHits.Clear();
+        es.RaycastAll(new PointerEventData(es) { position = Input.mousePosition }, s_uiHits);
+        foreach (var hit in s_uiHits)
+            if (hit.module is GraphicRaycaster && hit.gameObject.GetComponentInParent<Selectable>() != null)
+                return true;
+        return false;
     }
 
     void TouchLRInput()
@@ -525,11 +553,15 @@ public class Paddle : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
 
     void CheckMovementBlock(float dir)
     {
-        float nextFramePosY = (new Vector2(0, dir) * speed * Time.deltaTime).y + transform.position.y;
+        // Paddle transforms are rotated 90 degrees in the scene, so a local-space
+        // Translate(0, dir) would move along world X (screen left/right).
+        // Keyboard/mouse-half movement must be in world space: world Y is screen up/down
+        // (camera is unrotated), matching DragInput and AIControl.
+        float nextFramePosY = dir * speed * Time.deltaTime + transform.position.y;
 
         if (nextFramePosY < topLimit && nextFramePosY > bottomLimit)
         {
-            transform.Translate(new Vector2(0, dir) * speed * Time.deltaTime);
+            transform.Translate(new Vector2(0, dir) * speed * Time.deltaTime, Space.World);
         }
     }
 

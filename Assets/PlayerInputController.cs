@@ -95,14 +95,38 @@ public class PlayerInputController : MonoBehaviour
         var guest = Instantiate(btnSubmit.gameObject, btnSubmit.transform.parent);
         guest.name = "BtnGuest";
 
+        // Sit beside BtnConfirm inside the panel (BtnConfirm is bottom-center inside
+        // the popup after the layout polish): wide enough for the Malay label.
         var rect = guest.GetComponent<RectTransform>();
         if (rect != null)
         {
-            rect.anchoredPosition += new Vector2(0f, -90f);
+            rect.sizeDelta = new Vector2(420f, 105f);
+            rect.anchoredPosition = new Vector2(-290f, 8f);
         }
 
+        // The cloned confirm button only has a tick image and no text; hide the
+        // tick and add a real label so the guest button does not look like a duplicate confirm.
+        var tick = guest.transform.Find("Image");
+        if (tick != null) tick.gameObject.SetActive(false);
+
         var label = guest.GetComponentInChildren<TextMeshProUGUI>(true);
-        if (label != null) label.text = "Main sebagai Tetamu";
+        if (label == null)
+        {
+            var labelGo = new GameObject("GuestLabel", typeof(RectTransform), typeof(TextMeshProUGUI));
+            labelGo.transform.SetParent(guest.transform, false);
+            var lrt = labelGo.GetComponent<RectTransform>();
+            lrt.anchorMin = Vector2.zero;
+            lrt.anchorMax = Vector2.one;
+            lrt.offsetMin = Vector2.zero;
+            lrt.offsetMax = Vector2.zero;
+            label = labelGo.GetComponent<TextMeshProUGUI>();
+            var anyTmp = FindFirstObjectByType<TextMeshProUGUI>();
+            if (anyTmp != null) label.font = anyTmp.font;
+        }
+        label.text = "Main sebagai Tetamu";
+        label.fontSize = 36f;
+        label.alignment = TextAlignmentOptions.Center;
+        label.color = Color.black;
 
         var btn = guest.GetComponent<Button>();
         if (btn != null)

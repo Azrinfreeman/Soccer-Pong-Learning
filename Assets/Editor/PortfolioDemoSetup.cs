@@ -169,7 +169,7 @@ public static class PortfolioDemoSetup
         if (scenes.Count == 0)
         {
             Debug.LogError("[PortfolioDemo] No enabled scenes in Build Settings.");
-            EditorApplication.Exit(2);
+            if (Application.isBatchMode) EditorApplication.Exit(2);
             return;
         }
 
@@ -193,6 +193,7 @@ public static class PortfolioDemoSetup
                     if (m.type == LogType.Error || m.type == LogType.Warning)
                         Debug.LogWarning($"[PortfolioDemo] {m.type} {m.content}");
 
-        EditorApplication.Exit(summary.result == BuildResult.Succeeded ? 0 : 1);
+        if (Application.isBatchMode) // never close an interactive editor
+            EditorApplication.Exit(summary.result == BuildResult.Succeeded ? 0 : 1);
     }
 }

@@ -8,20 +8,24 @@ using UnityEngine;
 /// </summary>
 public static class BackendProvider
 {
-    private static IScoreBackend _current;
+    private static IScoreBackend _default;
+    private static readonly System.Collections.Generic.Dictionary<BackendConfig, IScoreBackend> _byConfig =
+        new System.Collections.Generic.Dictionary<BackendConfig, IScoreBackend>();
 
-    public static IScoreBackend Current
-    {
-        get
-        {
-            if (_current == null) _current = ForConfig(null);
-            return _current;
-        }
-    }
+    /// <summary>Backend from the Resources config. Created once and cached.</summary>
+    public static IScoreBackend Current => _default ??= Create(ResolveConfig());
 
+    /// <summary>Backend for an explicitly assigned config (null = Current). Cached per config.</summary>
     public static IScoreBackend ForConfig(BackendConfig config)
     {
-        var cfg = config != null ? config : ResolveConfig();
+        if (config == null) return Current;
+        if (!_byConfig.TryGetValue(config, out var backend))
+            _byConfig[config] = backend = Create(config);
+        return backend;
+    }
+
+    private static IScoreBackend Create(BackendConfig cfg)
+    {
         if (!cfg.IsLocal && string.IsNullOrEmpty(cfg.baseUrl))
             Debug.LogWarning("[Backend] Remote mode with empty baseUrl — assign BackendConfigProduction asset (Tools > Portfolio Demo > Create Backend Configs).");
         Debug.Log($"[Backend] mode={cfg.mode} baseUrl={cfg.baseUrl}");
