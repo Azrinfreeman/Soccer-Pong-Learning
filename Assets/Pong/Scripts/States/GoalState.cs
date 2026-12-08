@@ -1,5 +1,4 @@
 ﻿using System.Collections;
-using DG.Tweening;
 using UnityEngine;
 
 public class GoalState : _StatesBase
@@ -32,21 +31,29 @@ public class GoalState : _StatesBase
     public void GoalCelebration()
     {
         Managers.UI.inGameUI.SetInfoText("Goal!!!", true);
-        DOTween
-            .To(
-                () => Managers.UI.inGameUI.infoInitColor,
-                x => Managers.UI.inGameUI.info.color = x,
-                new Color(
-                    Managers.UI.inGameUI.infoInitColor.r,
-                    Managers.UI.inGameUI.infoInitColor.g,
-                    Managers.UI.inGameUI.infoInitColor.b,
-                    0
-                ),
-                0.8f
-            )
-            .SetLoops(3)
-            .OnComplete(() =>
+        StartCoroutine(FadeInfoPulse(0.8f, 3, GoalCelebrationComplete));
+    }
+
+    private IEnumerator FadeInfoPulse(float duration, int loops, System.Action onComplete)
+    {
+        Color start = Managers.UI.inGameUI.infoInitColor;
+        Color end = new Color(start.r, start.g, start.b, 0f);
+        for (int loop = 0; loop < loops; loop++)
+        {
+            float t = 0f;
+            while (t < duration)
             {
+                t += Time.deltaTime;
+                Managers.UI.inGameUI.info.color = Color.Lerp(start, end, Mathf.Clamp01(t / duration));
+                yield return null;
+            }
+            Managers.UI.inGameUI.info.color = end;
+        }
+        onComplete?.Invoke();
+    }
+
+    private void GoalCelebrationComplete()
+    {
                 Managers.UI.inGameUI.SetInfoText("Kickoff", false);
                 if (GameObject.Find("Player2").GetComponent<Paddle>().owner != PaddleOwner.AI)
                 {
@@ -100,6 +107,5 @@ public class GoalState : _StatesBase
                     }
                     //
                 }
-            });
     }
 }

@@ -23,11 +23,16 @@ public class AnalyticsManager : MonoBehaviour
 	/// </summary>
 	public void SendScoreAnalytic()
 	{
+#if UNITY_WEBGL || PORTFOLIO_DEMO
+		// Legacy Unity Analytics is a no-op in the offline portfolio demo.
+		return;
+#else
 		Analytics.CustomEvent("Score", new Dictionary<string, object>
 			{
 				{ "aiScore", Managers.Score.aiScore},
 				{ "playerScore", Managers.Score.playerScore}
 			});
+#endif
 	}
 
 	/// <summary>
@@ -67,7 +72,11 @@ public class AnalyticsManager : MonoBehaviour
 	/// <param name="signature">Signature.</param>
 	public void SendTransactionAnalytic(string productId, Decimal amount, string currency, string receiptPurchaseData, string signature)
 	{
+#if UNITY_WEBGL || PORTFOLIO_DEMO
+		return;
+#else
 		Analytics.Transaction(productId, amount, currency, receiptPurchaseData, signature);
+#endif
 	}
 
 }

@@ -10,7 +10,6 @@
 //   *********************************************************************************/
 
 using System.Collections;
-using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -120,6 +119,27 @@ public class Paddle : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
 
     public void OnPointerUp(PointerEventData eventData)
     {
+        // Desktop mouse release: touchCount is 0, so always clear drag state
+        // (otherwise the paddle stays glued to the cursor on WebGL/Desktop).
+        if (Input.touchCount == 0 && TouchChecker.instance != null)
+        {
+            isClick = false;
+            currentTouchGameObject = "";
+            if (owner == PaddleOwner.PLAYER)
+            {
+                TouchChecker.instance.isPlayer1 = false;
+                TouchChecker.instance.player1Turn = 0;
+                TouchChecker.instance.player2Turn = 0;
+            }
+            else if (owner == PaddleOwner.PLAYER2)
+            {
+                TouchChecker.instance.isPlayer2 = false;
+                TouchChecker.instance.player1Turn = 0;
+                TouchChecker.instance.player2Turn = 0;
+            }
+            return;
+        }
+
         if (Input.touchCount == 1)
         {
             if (owner == PaddleOwner.PLAYER)
@@ -325,17 +345,21 @@ public class Paddle : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
             if (Input.GetTouch(0).phase == TouchPhase.Ended) { }
         }
 
+#if UNITY_EDITOR
         if (Input.GetKeyDown(KeyCode.Space))
         {
             cnt++;
             ScreenCapture.CaptureScreenshot(cnt.ToString() + ".png");
         }
+#endif // UNITY_EDITOR (Space screenshot is a debug hotkey, never on WebGL)
 
         if (owner == PaddleOwner.PLAYER)
         {
             if (Managers.Input.isActive)
             {
                 DragInput();
+                MouseDragFallback();
+                KeyboardInput();
             }
         }
         else if (owner == PaddleOwner.PLAYER2)
@@ -343,6 +367,7 @@ public class Paddle : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
             if (Managers.Input.isActive)
             {
                 DragInput2();
+                KeyboardInput();
             }
         }
         else if (owner == PaddleOwner.AI)
@@ -353,8 +378,32 @@ public class Paddle : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
 
     void KeyboardInput()
     {
-        float direction = Input.GetAxisRaw("Vertical"); // Changed to Vertical for UP/DOWN
+        float direction = 0f;
+        if (owner == PaddleOwner.PLAYER)
+        {
+            if (Input.GetKey(KeyCode.W)) direction += 1f;
+            if (Input.GetKey(KeyCode.S)) direction -= 1f;
+            if (direction == 0f) direction = Input.GetAxisRaw("Vertical"); // arrows also drive P1 in 1P vs AI
+        }
+        else if (owner == PaddleOwner.PLAYER2)
+        {
+            if (Input.GetKey(KeyCode.UpArrow)) direction += 1f;
+            if (Input.GetKey(KeyCode.DownArrow)) direction -= 1f;
+        }
         CheckMovementBlock(direction);
+    }
+
+    // Desktop/WebGL convenience: holding the mouse button drags the player paddle
+    // even when the press did not land exactly on the paddle collider.
+    void MouseDragFallback()
+    {
+        if (Input.touchCount > 0 || !Input.GetMouseButton(0)) return;
+        if (_rigidBody == null) return;
+        Vector3 curPosition = Camera.main.ScreenToWorldPoint(Input.mousePosition);
+        curPosition.x = transform.position.x;
+        curPosition.y = Mathf.Clamp(curPosition.y, bottomLimit, topLimit);
+        curPosition.z = 0;
+        _rigidBody.MovePosition(curPosition);
     }
 
     void TouchLRInput()
@@ -389,6 +438,7 @@ public class Paddle : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
                     Vector3 curPosition = Camera.main.ScreenToWorldPoint(curScreenPoint);
 
                     curPosition.x = transform.position.x;
+                    curPosition.y = Mathf.Clamp(curPosition.y, bottomLimit, topLimit);
                     curPosition.z = 0;
                     _rigidBody.MovePosition(curPosition); // Fixed here
                 }
@@ -443,6 +493,7 @@ public class Paddle : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
             Vector3 curPosition = Camera.main.ScreenToWorldPoint(curScreenPoint);
 
             curPosition.x = transform.position.x;
+            curPosition.y = Mathf.Clamp(curPosition.y, bottomLimit, topLimit);
             curPosition.z = 0;
             _rigidBody.MovePosition(curPosition); // Fixed here
         }

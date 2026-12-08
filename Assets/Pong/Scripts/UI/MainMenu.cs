@@ -28,7 +28,14 @@ public class MainMenu : PersistentSingleton<MainMenu>
     {
         PlayerPrefs.SetInt("Input", 1);
         Managers.Input.inputType = (InputMethod)PlayerPrefs.GetInt("Input");
+#if UNITY_WEBGL
+        // Browsers block audio before the first user gesture; first click unlocks it.
+        // Quit is meaningless in a browser tab (Application.Quit freezes WebGL).
+        var quitButton = GameObject.Find("QuitButton");
+        if (quitButton != null) quitButton.SetActive(false);
+#else
         Managers.Audio.PlayClickSound();
+#endif
     }
 
     void OnEnable()
@@ -130,10 +137,14 @@ public class MainMenu : PersistentSingleton<MainMenu>
 
     IEnumerator quit()
     {
+#if UNITY_WEBGL
+        yield break; // never freeze the canvas in a browser
+#else
         transform.GetComponent<Animator>().Play("exitMainMenu");
         yield return new WaitForSeconds(1.2f);
 
         Application.Quit();
+#endif
     }
 
     public void QuitApp()

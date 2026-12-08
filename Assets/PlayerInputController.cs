@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.Networking;
 using UnityEngine.UI;
 
 public class PlayerInputController : MonoBehaviour
@@ -30,6 +29,7 @@ public class PlayerInputController : MonoBehaviour
             .GetComponent<TMP_InputField>();
     */
         btnSubmit = GameObject.Find("BtnConfirm").GetComponent<Button>();
+        SetupGuestButton();
         if (PlayerPrefs.GetInt("FirstTime") == 1)
         {
             transform.gameObject.SetActive(false);
@@ -61,48 +61,6 @@ public class PlayerInputController : MonoBehaviour
 
         GameStartupController.instance.ApplyScoreAgain();
         yield return new WaitForSeconds(0);
-        /*
-        using (
-            UnityWebRequest www = UnityWebRequest.Get(
-                "https://hananaelearning.com/jawimodul2/fetchMark.php?name=" + textInput.text
-            )
-        )
-        {
-            yield return www.SendWebRequest();
-            if (
-                www.result == UnityWebRequest.Result.ConnectionError
-                || www.result == UnityWebRequest.Result.ProtocolError
-            )
-            {
-                Debug.Log(www.error);
-                Debug.Log("error server");
-            }
-            else
-            {
-                //Debug.Log(www.downloadHandler.text);
-
-                if (www.downloadHandler.text.Equals("Valid"))
-                {
-
-                    GetComponent<Animator>().Play("dismiss");
-                    GameStartupController.instance.SaveNewPlayerName(textInput.text);
-                    GameStartupController.instance.SetAsCurrentPlayer(textInput.text);
-
-                    PlayerPrefs.SetInt("FirstTime", 1);
-                    GameStartupController.instance.ApplyScoreAgain();
-
-                    textInput.transform.GetChild(1).GetComponent<TextMeshProUGUI>().text = "*Valid Name";
-                    textInput.transform.GetChild(1).GetComponent<TextMeshProUGUI>().color = Color.green;
-                    CurrentPlayerName.instance.ApplyName();
-                }
-                else
-                {
-                    textInput.transform.GetChild(1).GetComponent<TextMeshProUGUI>().text = "*Invalid Name";
-                    textInput.transform.GetChild(1).GetComponent<TextMeshProUGUI>().color = Color.red;
-                }
-            }
-        }
-        */
     }
 
     public void SubmitName()
@@ -122,5 +80,67 @@ public class PlayerInputController : MonoBehaviour
     public void DisableGameObject()
     {
         transform.gameObject.SetActive(false);
+    }
+
+    // --- Portfolio demo guest mode ---
+    // Clones the confirm button at runtime so no binary scene edit is needed.
+    // Only added on WebGL/demo builds; the normal name form stays untouched.
+
+    private void SetupGuestButton()
+    {
+#if UNITY_WEBGL || PORTFOLIO_DEMO
+        if (btnSubmit == null) return;
+        if (transform.Find("BtnGuest") != null) return;
+
+        var guest = Instantiate(btnSubmit.gameObject, btnSubmit.transform.parent);
+        guest.name = "BtnGuest";
+
+        var rect = guest.GetComponent<RectTransform>();
+        if (rect != null)
+        {
+            rect.anchoredPosition += new Vector2(0f, -90f);
+        }
+
+        var label = guest.GetComponentInChildren<TextMeshProUGUI>(true);
+        if (label != null) label.text = "Main sebagai Tetamu";
+
+        var btn = guest.GetComponent<Button>();
+        if (btn != null)
+        {
+            btn.onClick.RemoveAllListeners();
+            btn.onClick.AddListener(PlayAsGuest);
+        }
+        Debug.Log("[Guest] quick-start button added");
+#else
+        _ = btnSubmit;
+#endif
+    }
+
+    public void PlayAsGuest()
+    {
+        const string guestName = "Tetamu";
+        string time = DateTime.Now.ToString("HHmmssyy");
+
+        // Reuse an existing guest profile if there is one.
+        for (int i = 0; i < 100; i++)
+        {
+            if (PlayerPrefs.GetString("Player_" + i) == guestName)
+            {
+                GetComponent<Animator>()?.Play("dismiss");
+                GameStartupController.instance.SetAsCurrentPlayer(guestName, PlayerPrefs.GetString("Playerid_" + i));
+                PlayerPrefs.SetInt("FirstTime", 1);
+                RefreshBothItems();
+                Debug.Log("[Guest] existing Tetamu profile used");
+                return;
+            }
+        }
+
+        GameStartupController.instance.SaveNewPlayerName(guestName, time);
+        GameStartupController.instance.SetAsCurrentPlayer(guestName, time);
+        PlayerPrefs.SetInt("FirstTime", 1);
+        GetComponent<Animator>()?.Play("dismiss");
+        GameStartupController.instance.ApplyScoreAgain();
+        RefreshBothItems();
+        Debug.Log("[Guest] new Tetamu profile created");
     }
 }

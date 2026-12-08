@@ -25,8 +25,10 @@ public class AudioManager : MonoBehaviour
 
     void Awake()
     {
-        soundSource.volume = PlayerPrefs.GetFloat("Sound");
-        musicSource.volume = PlayerPrefs.GetFloat("Music");
+        // Defaults matter on WebGL: a first-time browser visitor has no saved
+        // prefs, and GetFloat without a default returns 0 (permanently muted).
+        if (soundSource != null) soundSource.volume = PlayerPrefs.GetFloat("Sound", 0.8f);
+        if (musicSource != null) musicSource.volume = PlayerPrefs.GetFloat("Music", 0.6f);
     }
 
     #region Sound FX

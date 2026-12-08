@@ -1,0 +1,24 @@
+{
+  "title": "Soccer Pong Learning (World Cup Bahasa Melayu)",
+  "tagline": "Unity 6 educational pong game where scoring a goal unlocks a Bahasa Melayu vocabulary question, built for Hanana Academy pupils.",
+  "category": "games",
+  "liveUrl": "https://azrinfreeman.github.io/Soccer-Pong-Learning/",
+  "liveLabel": "Play in browser",
+  "embedType": "unity",
+  "mobileOk": false,
+  "stack": [
+    "Unity 6",
+    "C#",
+    "URP",
+    "uGUI",
+    "WebGL"
+  ],
+  "problem": "Primary pupils learning Bahasa Melayu vocabulary needed a more engaging revision format than flashcards, combining a fast arcade match with spoken word questions and picture answers.",
+  "solution": "Built a landscape soccer pong game in Unity 6 (1P vs AI or 2P local on one keyboard/mouse) where every goal triggers a Malay word question with audio pronunciation and picture choices. Includes learner profiles, a local ranking board, power-ups, and level progression.",
+  "highlights": [
+    "Goal-triggered Bahasa Melayu quizzes: hear the word, pick the matching picture ('gol', 'bas', 'jem', and more) to earn stars.",
+    "1P vs AI (mouse drag or W/S) and 2P local (W/S vs arrow keys) on a single keyboard, with power-ups and a countdown kick-off flow.",
+    "Guest quick-start in the browser demo: play instantly as 'Tetamu' with fully offline local rankings in browser storage (in-memory fallback inside sandboxed embeds)."
+  ],
+  "disclosureNote": "Built at Hanana Academy Sdn Bhd and cleared for public portfolio release. Browser demo disables remote reporting and runs with local rankings only; the Android build uses the production score server."
+}

@@ -13,7 +13,6 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
-using DG.Tweening;
 
 public static class Constants
 {
@@ -32,7 +31,6 @@ public class GameManager : MonoBehaviour
 
     void Awake()
     {
-        DOTween.KillAll();
         isGameActive = false;
     }
 

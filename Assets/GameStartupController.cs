@@ -1,12 +1,14 @@
 using System.Collections;
-using System.Collections.Generic;
-using Unity.VisualScripting;
 using UnityEngine;
-using UnityEngine.Networking;
 
 public class GameStartupController : MonoBehaviour
 {
     public static GameStartupController instance;
+
+    [Header("Backend (optional; null = auto-resolved demo/production config)")]
+    [SerializeField] private BackendConfig backendConfig;
+
+    private IScoreBackend Backend => BackendProvider.ForConfig(backendConfig);
 
     void Awake()
     {
@@ -30,8 +32,6 @@ public class GameStartupController : MonoBehaviour
         string str = PlayerPrefs.GetString("CurrentPlayer_");
         if (!string.IsNullOrEmpty(str))
         {
-            WWWForm form = new WWWForm();
-
             if (
                 PlayerPrefs.GetInt(
                     "CURRENT_TROPHY_PLAYER_" + PlayerPrefs.GetInt("CurrentPlayerNo_")
@@ -44,56 +44,36 @@ public class GameStartupController : MonoBehaviour
                 );
             }
 
-            form.AddField("PlayerName", PlayerPrefs.GetString("CurrentPlayer_"));
-            form.AddField("Playerid", PlayerPrefs.GetString("CurrentPlayerid_"));
+            string playerName = PlayerPrefs.GetString("CurrentPlayer_");
+            string playerId = PlayerPrefs.GetString("CurrentPlayerid_");
+            int totalStars = PlayerPrefs.GetInt("PlayerScore_" + PlayerPrefs.GetInt("CurrentPlayerNo_"));
+            int totalRounds = PlayerPrefs.GetInt("CURRENT_TROPHY_PLAYER_" + PlayerPrefs.GetInt("CurrentPlayerNo_"));
 
-            form.AddField(
-                "totalStars",
-                PlayerPrefs.GetInt("PlayerScore_" + PlayerPrefs.GetInt("CurrentPlayerNo_"))
-            );
-            form.AddField(
-                "totalRounds",
-                PlayerPrefs.GetInt(
-                    "CURRENT_TROPHY_PLAYER_" + PlayerPrefs.GetInt("CurrentPlayerNo_")
-                )
-            );
-            form.AddField("deviceName", SystemInfo.deviceName);
-
-            using (
-                UnityWebRequest www = UnityWebRequest.Post(
-                    "https://app-hanana.com/pong2d/insertmark.php",
-                    form
-                )
-            )
+            bool ok = false;
+            string resultText = null;
+            yield return Backend.SubmitScore(playerName, playerId, totalStars, totalRounds, (success, msg) =>
             {
-                yield return www.SendWebRequest();
-                if (
-                    www.result == UnityWebRequest.Result.ConnectionError
-                    || www.result == UnityWebRequest.Result.ProtocolError
-                )
-                {
-                    Debug.Log(www.error);
-                    Debug.Log("error server");
-                }
-                else
-                {
-                    string retrieveData = www.downloadHandler.text.Trim();
-                    if (retrieveData.Equals("Insert Successful"))
-                    {
-                        Debug.Log(retrieveData);
-                        Debug.Log("First time user");
-                    }
-                    else if (retrieveData.Equals("Update Successful"))
-                    {
-                        Debug.Log(retrieveData);
-                        Debug.Log("Existing user");
-                    }
-                    else
-                    {
-                        Debug.Log("Something else");
-                        Debug.Log(retrieveData);
-                    }
-                }
+                ok = success;
+                resultText = msg;
+            });
+            if (!ok)
+            {
+                Debug.LogError("error server: " + resultText);
+            }
+            else if (resultText != null && resultText.Equals("Insert Successful"))
+            {
+                Debug.Log(resultText);
+                Debug.Log("First time user");
+            }
+            else if (resultText != null && resultText.Equals("Update Successful"))
+            {
+                Debug.Log(resultText);
+                Debug.Log("Existing user");
+            }
+            else
+            {
+                Debug.Log("Something else");
+                Debug.Log(resultText);
             }
         }
     }

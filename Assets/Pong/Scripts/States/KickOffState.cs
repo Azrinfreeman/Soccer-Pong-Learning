@@ -1,6 +1,4 @@
 using System.Collections;
-using System.Text.RegularExpressions;
-using DG.Tweening;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -84,49 +82,51 @@ public class KickOffState : _StatesBase
         Managers.UI.inGameUI.PlayButton.gameObject.SetActive(false);
         Managers.UI.inGameUI.info.enabled = true;
         Managers.UI.inGameUI.info.color = Managers.UI.inGameUI.infoInitColor;
-        Color initColor = Managers.UI.inGameUI.infoInitColor;
         Managers.UI.inGameUI.score.enabled = false;
-        DOTween
-            .To(
-                () => initColor,
-                x => Managers.UI.inGameUI.info.color = x,
-                new Color(initColor.r, initColor.g, initColor.b, 0),
-                1f
-            )
-            .SetLoops(4)
-            .OnStepComplete(() =>
-            {
-                if (countdown > 1)
-                {
-                    GameObject countdownAudio = GameObject.Find("countdown");
-                    if (countdownAudio != null && !countdownAudio.GetComponent<AudioSource>().isPlaying)
-                    {
-                        countdownAudio.GetComponent<AudioSource>().Play();
-                    }
-                }
-                else
-                {
-                    GameObject goalAudio = GameObject.Find("goal");
-                    if (goalAudio != null && !goalAudio.GetComponent<AudioSource>().isPlaying)
-                    {
-                        goalAudio.GetComponent<AudioSource>().Play();
-                    }
-                }
-                countdown--;
+        StartCoroutine(CountDownRoutine());
+    }
 
-                Managers.Audio.PlayCollisionSound();
-                Managers.UI.inGameUI.SetInfoText(countdown.ToString(), true);
-            })
-            .OnComplete(() =>
+    private IEnumerator CountDownRoutine()
+    {
+        Color initColor = Managers.UI.inGameUI.infoInitColor;
+        Color faded = new Color(initColor.r, initColor.g, initColor.b, 0f);
+
+        for (int step = 0; step < 4; step++)
+        {
+            float t = 0f;
+            const float duration = 1f;
+            while (t < duration)
             {
-                Managers.UI.inGameUI.SetInfoText("", false);
-                KickOff();
-                Managers.Audio.PlayClickSound();
-                Managers.UI.inGameUI.score.enabled = true;
-                Managers.PowUps.canSpawnPowerup = true;
-                Managers.Match.ball.ballBody.linearVelocity = _ballVelocity;
-                StartCoroutine(Managers.PowUps.SpawnPowerup());
-            });
+                t += Time.deltaTime;
+                Managers.UI.inGameUI.info.color = Color.Lerp(initColor, faded, Mathf.Clamp01(t / duration));
+                yield return null;
+            }
+
+            if (countdown > 1)
+            {
+                GameObject countdownAudio = GameObject.Find("countdown");
+                if (countdownAudio != null && !countdownAudio.GetComponent<AudioSource>().isPlaying)
+                    countdownAudio.GetComponent<AudioSource>().Play();
+            }
+            else
+            {
+                GameObject goalAudio = GameObject.Find("goal");
+                if (goalAudio != null && !goalAudio.GetComponent<AudioSource>().isPlaying)
+                    goalAudio.GetComponent<AudioSource>().Play();
+            }
+            countdown--;
+
+            Managers.Audio.PlayCollisionSound();
+            Managers.UI.inGameUI.SetInfoText(countdown.ToString(), true);
+        }
+
+        Managers.UI.inGameUI.SetInfoText("", false);
+        KickOff();
+        Managers.Audio.PlayClickSound();
+        Managers.UI.inGameUI.score.enabled = true;
+        Managers.PowUps.canSpawnPowerup = true;
+        Managers.Match.ball.ballBody.linearVelocity = _ballVelocity;
+        StartCoroutine(Managers.PowUps.SpawnPowerup());
     }
 
     public void KickOff()

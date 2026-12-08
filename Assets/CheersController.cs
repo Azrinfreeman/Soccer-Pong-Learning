@@ -6,18 +6,20 @@ public class CheersController : MonoBehaviour
 {
     public Transform InGameUI;
 
-    // Start is called before the first frame update
-    void Start() { }
+    private AudioSource _audio;
 
-    // Update is called once per frame
+    void Start()
+    {
+        _audio = GetComponent<AudioSource>();
+    }
+
     void Update()
     {
-        if (InGameUI.gameObject.activeSelf)
+        if (_audio == null) _audio = GetComponent<AudioSource>();
+        if (_audio == null || InGameUI == null) return;
+        if (InGameUI.gameObject.activeSelf && !_audio.isPlaying)
         {
-            if (!GetComponent<AudioSource>().isPlaying)
-            {
-                GetComponent<AudioSource>().Play();
-            }
+            _audio.Play();
         }
     }
 }

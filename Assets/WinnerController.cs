@@ -1,13 +1,15 @@
 using System.Collections;
-using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.Networking;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 public class WinnerController : MonoBehaviour
 {
+    [Header("Backend (optional; null = auto-resolved demo/production config)")]
+    [SerializeField] private BackendConfig backendConfig;
+
+    private IScoreBackend Backend => BackendProvider.ForConfig(backendConfig);
     public int player1;
     public int player2;
 
@@ -129,111 +131,21 @@ public class WinnerController : MonoBehaviour
 
             if (!string.IsNullOrEmpty(str))
             {
-                WWWForm form = new WWWForm();
+                int rounds = PlayerPrefs.GetInt("CURRENT_TROPHY_PLAYER_" + PlayerPrefs.GetInt("CurrentPlayerNo_"));
 
-                form.AddField("PlayerName", PlayerPrefs.GetString("Player_" + noPlayerP1));
-                form.AddField("Playerid", PlayerPrefs.GetString("Playerid_" + noPlayerP1));
+                yield return Backend.SubmitScore(
+                    PlayerPrefs.GetString("Player_" + noPlayerP1),
+                    PlayerPrefs.GetString("Playerid_" + noPlayerP1),
+                    PlayerPrefs.GetInt("scorePlayer" + noPlayerP1),
+                    rounds,
+                    (ok, msg) => Debug.Log(ok ? msg : "error server: " + msg));
 
-                form.AddField("totalStars", PlayerPrefs.GetInt("scorePlayer" + noPlayerP1));
-                form.AddField(
-                    "totalRounds",
-                    PlayerPrefs.GetInt(
-                        "CURRENT_TROPHY_PLAYER_" + PlayerPrefs.GetInt("CurrentPlayerNo_")
-                    )
-                );
-                form.AddField("deviceName", SystemInfo.deviceName);
-
-                using (
-                    UnityWebRequest www = UnityWebRequest.Post(
-                        "https://app-hanana.com/pong2d/insertmark.php",
-                        form
-                    )
-                )
-                {
-                    yield return www.SendWebRequest();
-                    if (
-                        www.result == UnityWebRequest.Result.ConnectionError
-                        || www.result == UnityWebRequest.Result.ProtocolError
-                    )
-                    {
-                        Debug.Log(www.error);
-                        Debug.Log("error server");
-                    }
-                    else
-                    {
-                        string retrieveData = www.downloadHandler.text.Trim();
-                        if (retrieveData.Equals("Insert Successful"))
-                        {
-                            Debug.Log(retrieveData);
-                            Debug.Log("First time user");
-                        }
-                        else if (retrieveData.Equals("Update Successful"))
-                        {
-                            Debug.Log(retrieveData);
-                            Debug.Log("Existing user");
-                        }
-                        else
-                        {
-                            Debug.Log("Something else");
-                            Debug.Log(retrieveData);
-                        }
-                    }
-                }
-
-                //// second player
-                ///
-                ///
-                ///
-                WWWForm form2 = new WWWForm();
-
-                form2.AddField("PlayerName", PlayerPrefs.GetString("Player_" + noPlayerP2));
-                form2.AddField("Playerid", PlayerPrefs.GetString("Playerid_" + noPlayerP2));
-
-                form2.AddField("totalStars", PlayerPrefs.GetInt("scorePlayer" + noPlayerP2));
-                form2.AddField(
-                    "totalRounds",
-                    PlayerPrefs.GetInt(
-                        "CURRENT_TROPHY_PLAYER_" + PlayerPrefs.GetInt("CurrentPlayerNo_")
-                    )
-                );
-                form2.AddField("deviceName", SystemInfo.deviceName);
-
-                using (
-                    UnityWebRequest www = UnityWebRequest.Post(
-                        "https://app-hanana.com/pong2d/insertmark.php",
-                        form2
-                    )
-                )
-                {
-                    yield return www.SendWebRequest();
-                    if (
-                        www.result == UnityWebRequest.Result.ConnectionError
-                        || www.result == UnityWebRequest.Result.ProtocolError
-                    )
-                    {
-                        Debug.Log(www.error);
-                        Debug.Log("error server");
-                    }
-                    else
-                    {
-                        string retrieveData = www.downloadHandler.text.Trim();
-                        if (retrieveData.Equals("Insert Successful"))
-                        {
-                            Debug.Log(retrieveData);
-                            Debug.Log("First time user");
-                        }
-                        else if (retrieveData.Equals("Update Successful"))
-                        {
-                            Debug.Log(retrieveData);
-                            Debug.Log("Existing user");
-                        }
-                        else
-                        {
-                            Debug.Log("Something else");
-                            Debug.Log(retrieveData);
-                        }
-                    }
-                }
+                yield return Backend.SubmitScore(
+                    PlayerPrefs.GetString("Player_" + noPlayerP2),
+                    PlayerPrefs.GetString("Playerid_" + noPlayerP2),
+                    PlayerPrefs.GetInt("scorePlayer" + noPlayerP2),
+                    rounds,
+                    (ok, msg) => Debug.Log(ok ? msg : "error server: " + msg));
             }
         }
         yield return new WaitForSeconds(1.5f);

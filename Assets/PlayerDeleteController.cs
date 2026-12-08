@@ -1,15 +1,15 @@
 using System;
 using System.Collections;
-using System.Collections.Generic;
 using TMPro;
-using Unity.VisualScripting;
-using Unity.VisualScripting.Antlr3.Runtime.Tree;
 using UnityEngine;
-using UnityEngine.Networking;
 using UnityEngine.UI;
 
 public class PlayerDeleteController : MonoBehaviour
 {
+    [Header("Backend (optional; null = auto-resolved demo/production config)")]
+    [SerializeField] private BackendConfig backendConfig;
+
+    private IScoreBackend Backend => BackendProvider.ForConfig(backendConfig);
     public void DisableGameObject()
     {
         transform.gameObject.SetActive(false);
@@ -26,30 +26,15 @@ public class PlayerDeleteController : MonoBehaviour
 
     IEnumerator reset()
     {
-        //server down
         Debug.Log("deletPlayer");
-        using (
-            UnityWebRequest www = UnityWebRequest.Get(
-                "https://app-hanana.com/pong2d/fetchDelete.php?name="
-                    + PlayerPrefs.GetString("CurrentPlayer_")
-            )
-        )
+        bool deleted = false;
+        yield return Backend.DeletePlayer(PlayerPrefs.GetString("CurrentPlayer_"), ok => deleted = ok);
+        if (!deleted)
         {
-            yield return www.SendWebRequest();
-            if (
-                www.result == UnityWebRequest.Result.ConnectionError
-                || www.result == UnityWebRequest.Result.ProtocolError
-            )
-            {
-                Debug.Log(www.error);
-                Debug.Log("error server");
-            }
-            else
-            {
-                Debug.Log(www.downloadHandler.text);
-                string str = www.downloadHandler.text.Trim();
-                if (str.Equals("Player Deleted"))
-                {
+            Debug.LogError("error server: delete failed");
+        }
+        else
+        {
                     for (int a = 0; a < transformController.userCollection.Count; a++)
                     {
                         if (
@@ -101,8 +86,6 @@ public class PlayerDeleteController : MonoBehaviour
                     yield return new WaitForSeconds(1.1f);
 
                     GameObject.Find("PlayerSelect").transform.gameObject.SetActive(false);
-                }
-            }
         }
     }
 

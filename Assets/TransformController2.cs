@@ -1,14 +1,15 @@
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
-using Unity.Mathematics;
-using Unity.VisualScripting;
 using UnityEngine;
-using UnityEngine.Networking;
 using UnityEngine.UI;
 
 public class TransformController2 : MonoBehaviour
 {
+    [Header("Backend (optional; null = auto-resolved demo/production config)")]
+    [SerializeField] private BackendConfig backendConfig;
+
+    private IScoreBackend Backend => BackendProvider.ForConfig(backendConfig);
     //public static TransformController instance;
     public List<string> userCollection;
     public List<string> userIdCollection;
@@ -149,25 +150,25 @@ public class TransformController2 : MonoBehaviour
         Debug.Log("fetchRanking");
         userIdCollection.Clear();
         userCollection.Clear();
-        using (
-            UnityWebRequest www = UnityWebRequest.Get(
-                "https://app-hanana.com/pong2d/fetchRanking.php"
-            )
-        )
+        RankingData rankingData = null;
+        yield return Backend.FetchRanking(data => rankingData = data);
+        if (rankingData == null || rankingData.ranking == null)
         {
-            yield return www.SendWebRequest();
-            if (
-                www.result == UnityWebRequest.Result.ConnectionError
-                || www.result == UnityWebRequest.Result.ProtocolError
-            )
-            {
-                Debug.Log(www.error);
-                Debug.Log("error server");
-            }
-            else
-            {
-                //     Debug.Log(www.downloadHandler.text);
-                rankings = JsonUtility.FromJson<RankingList>(www.downloadHandler.text);
+            Debug.LogError("error server: ranking unavailable");
+            rankings.ranking = new Ranking[0];
+        }
+        else
+        {
+                rankings = new RankingList { ranking = new Ranking[rankingData.ranking.Length] };
+                for (int i = 0; i < rankingData.ranking.Length; i++)
+                {
+                    rankings.ranking[i] = new Ranking
+                    {
+                        nama = rankingData.ranking[i].nama,
+                        score = rankingData.ranking[i].score,
+                        id_ingame = rankingData.ranking[i].id_ingame,
+                    };
+                }
                 for (int i = 0; i < rankings.ranking.Length; i++)
                 {
                     Transform content = Instantiate(
@@ -218,7 +219,6 @@ public class TransformController2 : MonoBehaviour
                         .text = rankings.ranking[i].score.ToString();
                     l++;
                 }
-            }
         }
     }
 

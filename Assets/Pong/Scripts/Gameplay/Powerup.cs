@@ -11,7 +11,6 @@
 
 using UnityEngine;
 using System.Collections;
-using DG.Tweening;
 
 public enum PowerupType
 {
@@ -56,12 +55,26 @@ public class Powerup : MonoBehaviour
 		}
 		else
 		{
-			DOTween.ToAlpha(() => _sprite.color, x => _sprite.color = x, 0, PowerupLifeDuration / 5).SetLoops(5)
-		.OnComplete(() =>
-		{
-			DisablePowerup();
-		});
+			StartCoroutine(FadeRoutine());
 		}
+	}
+
+	private IEnumerator FadeRoutine()
+	{
+		float step = Mathf.Max(0.01f, PowerupLifeDuration / 5f);
+		Color start = _sprite.color;
+		for (int loop = 0; loop < 5; loop++)
+		{
+			float t = 0f;
+			while (t < step)
+			{
+				t += Time.deltaTime;
+				Color c = Color.Lerp(start, new Color(start.r, start.g, start.b, 0f), Mathf.Clamp01(t / step));
+				_sprite.color = c;
+				yield return null;
+			}
+		}
+		DisablePowerup();
 	}
 
 
